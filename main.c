@@ -184,8 +184,28 @@ void displayStatus(const Blender *b)
 // Keeps asking until the user types one whole number between min and max.
 int readIntInRange(const char *prompt, int min, int max)
 {
-    // TODO: re-ask until the input is one number between min and max
-    return min;     // placeholder
+        char line[100];
+    int value;
+    char extra;
+
+    while (1) {
+        printf("%s (%d-%d): ", prompt, min, max);
+
+        // input ended (e.g. Ctrl+Z on Windows): stop the program
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            printf("\nInput ended.\n");
+            exit(0);
+        }
+
+        // accept exactly one number and nothing else on the line
+        if (sscanf(line, "%d %c", &value, &extra) != 1) {
+            printf("Please enter a number.\n");
+        } else if (value < min || value > max) {
+            printf("The value must be between %d and %d.\n", min, max);
+        } else {
+            return value;
+        }
+    }
 }
 
 // ===================== JANA: starting values, power, lid =====================
