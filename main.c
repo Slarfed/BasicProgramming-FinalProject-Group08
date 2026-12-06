@@ -213,6 +213,33 @@ void showHistory(const UsageRecord hist[], int count, int powerWatt)
 int checkSafety(Blender *b)
 {
     // TODO: return 0 if the lid is off or the motor is cooling, else 1
+    if (b == NULL) {
+        return 0;
+    }
+
+    // Lid Safety Parameter
+    if (!b->lidAttached) {
+        b->safety = LID_NOT_ATTACHED;
+        printf("%s\n", SAFETY_NAMES[LID_NOT_ATTACHED]);
+        return 0;
+    }
+
+    // On Cooldown Run Prevention
+    if (b->cooldownLeft > 0) {
+        b->safety = MOTOR_OVERHEAT;
+        printf("%s (%d s cooldown left)\n",
+               SAFETY_NAMES[MOTOR_OVERHEAT], b->cooldownLeft);
+        return 0;
+    }
+
+    // Overheat Prevention
+    if (b->continuousSeconds > OVERHEAT_LIMIT) {
+        b->safety = MOTOR_OVERHEAT;
+        printf("%s\n", SAFETY_NAMES[MOTOR_OVERHEAT]);
+        return 0;
+    }
+
+    b->safety = SAFE;
     return 1;
 }
 
