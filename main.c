@@ -154,14 +154,58 @@ int main(void)
 // Prints the status line and the list of buttons.
 void displayStatus(const Blender *b)
 {
-    // TODO: print the status line and the button menu (0-9)
+     const char *modeText = "Unknown";
+    const char *safetyText = "Unknown";
+
+    // check the enum value before using it as an array index
+    if (b->mode >= MODE_OFF && b->mode <= MODE_SAFETY) {
+        modeText = MODE_NAMES[b->mode];
+    }
+    if (b->safety >= SAFE && b->safety <= MOTOR_OVERHEAT) {
+        safetyText = SAFETY_NAMES[b->safety];
+    }
+
+    printf("\n----------------------------------------\n");
+    printf(" %s (%d W)\n", b->name, b->powerWatt);
+    printf(" Mode: %-12s Speed: %d\n", modeText, b->speed);
+    printf(" Time left: %3d s     Spun: %d s\n", b->remainingTime, b->continuousSeconds);
+    printf(" Lid: %-15s Safety: %s\n", b->lidAttached ? "attached" : "NOT attached", safetyText);
+    if (b->cooldownLeft > 0) {
+        printf(" Cooling down: %d s left\n", b->cooldownLeft);
+    }
+    printf("----------------------------------------\n");
+    printf(" 1 Power on/off      2 Lid on/off\n");
+    printf(" 3 Set speed (1-3)   4 Set timer (1-120 s)\n");
+    printf(" 5 Start             6 Pulse\n");
+    printf(" 7 Stop              8 Run one second\n");
+    printf(" 9 Show history      0 Exit\n");
 }
 
 // Keeps asking until the user types one whole number between min and max.
 int readIntInRange(const char *prompt, int min, int max)
 {
-    // TODO: re-ask until the input is one number between min and max
-    return min;     // placeholder
+        char line[100];
+    int value;
+    char extra;
+
+    while (1) {
+        printf("%s (%d-%d): ", prompt, min, max);
+
+        // input ended (e.g. Ctrl+Z on Windows): stop the program
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            printf("\nInput ended.\n");
+            exit(0);
+        }
+
+        // accept exactly one number and nothing else on the line
+        if (sscanf(line, "%d %c", &value, &extra) != 1) {
+            printf("Please enter a number.\n");
+        } else if (value < min || value > max) {
+            printf("The value must be between %d and %d.\n", min, max);
+        } else {
+            return value;
+        }
+    }
 }
 
 // ===================== JANA: starting values, power, lid =====================
