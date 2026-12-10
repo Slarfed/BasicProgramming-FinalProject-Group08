@@ -186,6 +186,16 @@ void initBlender(Blender *b)
 void togglePower(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: OFF -> READY, any other mode -> stop the run, then OFF
+ if (b->mode == MODE_OFF)
+    {
+        b->mode = MODE_READY;
+    }
+    else
+    {
+        b->mode = MODE_OFF;
+        b->remainingTime = 0;
+        b->continuousSeconds = 0;
+    }
 }
 
 // Button 2: attaches or removes the lid.
