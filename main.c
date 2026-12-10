@@ -278,13 +278,28 @@ int startBlending(Blender *b, int isPulse)
     b->continuousSeconds = 0;
     printf("Blending started at speed %d for %d s.\n", b->speed, b->remainingTime);
     return 1; 
-    
+
 }
 
 // Button 7 (also called by togglePower, toggleLid, tickOneSecond).
 void stopBlender(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: save the run with addHistory, then back to READY
+    if (b == NULL) {
+        return;
+    }
+
+    if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+        if (b->continuousSeconds > 0) {
+            addHistory(hist, count, b->mode, b->speed, b->continuousSeconds);
+        }
+        printf("Blender stopped.\n");
+    }
+
+    b->continuousSeconds = 0;
+    b->remainingTime = 0;
+    b->mode = MODE_READY;
+    b->safety = SAFE;
 }
 
 // Button 8: moves the simulation one second forward.
