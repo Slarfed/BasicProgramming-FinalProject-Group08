@@ -154,7 +154,7 @@ int main(void)
 // Prints the status line and the list of buttons.
 void displayStatus(const Blender *b)
 {
-     const char *modeText = "Unknown";
+    const char *modeText = "Unknown";
     const char *safetyText = "Unknown";
 
     // check the enum value before using it as an array index
@@ -184,7 +184,7 @@ void displayStatus(const Blender *b)
 // Keeps asking until the user types one whole number between min and max.
 int readIntInRange(const char *prompt, int min, int max)
 {
-        char line[100];
+    char line[100];
     int value;
     char extra;
 
@@ -213,11 +213,11 @@ int readIntInRange(const char *prompt, int min, int max)
 // Sets every field to its starting value.
 void initBlender(Blender *b)
 {
-    // TODO: set the starting values (OFF, SAFE, speed 1, lid on, timers 0)
+    
     strcpy(b->name, "Blender");
     b->powerWatt = POWER_WATT;
     b->mode = MODE_OFF;
-    b->speed = 1;
+    b->speed = MIN_SPEED;
     b->remainingTime = 0;
     b->lidAttached = 1;
     b->continuousSeconds = 0;
@@ -229,42 +229,47 @@ void initBlender(Blender *b)
 // Button 1: turns the blender on or off.
 void togglePower(Blender *b, UsageRecord hist[], int *count)
 {
-    // TODO: OFF -> READY, any other mode -> stop the run, then OFF
- if (b->mode == MODE_OFF)
-    {
+    if (b->mode == MODE_OFF) {
         b->mode = MODE_READY;
-    }
-    else
-    {
+        printf("Blender on.\n");
+    } else {
+        // save a run that is still going before switching off
+        if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+            stopBlender(b, hist, count);
+        }
         b->mode = MODE_OFF;
         b->remainingTime = 0;
         b->continuousSeconds = 0;
+        printf("Blender off.\n");
     }
 }
 
 // Button 2: attaches or removes the lid.
 void toggleLid(Blender *b, UsageRecord hist[], int *count)
 {
-    // TODO: flip the lid; lid removed while running -> stop + SAFETY,
-if (b->lidAttached == 1)
-    {
+    if (b->lidAttached == 1) {
         b->lidAttached = 0;
+        printf("Lid removed.\n");
 
-        if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE)
-        {
+        // lid removed while running: save the run, then safety stop
+        if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+            stopBlender(b, hist, count);
             b->mode = MODE_SAFETY;
             b->safety = LID_NOT_ATTACHED;
-            b->remainingTime = 0;
+            printf("Safety stop: lid not attached.\n");
+        }
+    } else {
+        b->lidAttached = 1;
+        printf("Lid attached.\n");
+
+        // only clear a stop that the lid caused
+        if (b->safety == LID_NOT_ATTACHED) {
+            b->safety = SAFE;
+            if (b->mode == MODE_SAFETY) {
+                b->mode = MODE_READY;
+            }
         }
     }
-    else
-    {
-        b->lidAttached = 1;
-        b->mode = MODE_READY;
-        b->safety = SAFE;
-    }
-
-    // lid back on -> READY and SAFE
 }
 
 // ===================== FARUQ: settings and statistics =====================
@@ -272,35 +277,42 @@ if (b->lidAttached == 1)
 // Button 3: sets the speed. Returns 1 if changed, 0 if not.
 int setSpeed(Blender *b, int speed)
 {
-    if (b->mode == MODE_READY || b->mode == MODE_SPINNING) {
-        if (speed >= MIN_SPEED && speed <= MAX_SPEED) {
-            if (b->speed != speed) {
-                b->speed = speed;
-                return 1;
-            }
-        }
+    if (b->mode != MODE_READY && b->mode != MODE_SPINNING) {
+        printf("Speed can only be changed when Ready or Spinning.\n");
+        return 0;
+    }
+    if (speed < MIN_SPEED || speed > MAX_SPEED) {
+        printf("Speed must be 1-3.\n");
+        return 0;
     }
 
-    return 0;
+    b->speed = speed;
+    printf("Speed set to %d.\n", b->speed);
+    return 1;
 }
 
 // Button 4: sets the timer. Returns 1 if set, 0 if not.
 int setTimer(Blender *b, int seconds)
 {
-    if (b->mode == MODE_READY) {
-        if (seconds >= MIN_TIMER && seconds <= MAX_TIMER) {
-            b->remainingTime = seconds;
-            return 1;
-        }
+    if (b->mode != MODE_READY) {
+        printf("The timer can only be set when Ready.\n");
+        return 0;
+    }
+    if (seconds < MIN_TIMER || seconds > MAX_TIMER) {
+        printf("Timer must be 1-120 seconds.\n");
+        return 0;
     }
 
-    return 0;
+    b->remainingTime = seconds;
+    printf("Timer set to %d s.\n", b->remainingTime);
+    return 1;
 }
 
 // Button 9: prints every run and the statistics.
 void showHistory(const UsageRecord hist[], int count, int powerWatt)
 {
     int totalTime = 0;
+    int i;
     double energy;
 
     printf("\n=== Usage History ===\n");
@@ -309,7 +321,7 @@ void showHistory(const UsageRecord hist[], int count, int powerWatt)
         printf("No usage history yet.\n");
     }
 
-    for (int i = 0; i < count; i++) {
+    for (i = 0; i < count; i++) {
         printf("Run %d: %s | Speed: %d | Duration: %d seconds\n",
                i + 1,
                MODE_NAMES[hist[i].mode],
@@ -333,7 +345,7 @@ void showHistory(const UsageRecord hist[], int count, int powerWatt)
 // Returns 1 if it is safe to run the motor, 0 if not.
 int checkSafety(Blender *b)
 {
-    // TODO: return 0 if the lid is off or the motor is cooling, else 1
+   
     if (b == NULL) {
         return 0;
     }
@@ -367,7 +379,7 @@ int checkSafety(Blender *b)
 // Button 5 (isPulse = 0) and button 6 (isPulse = 1). Returns 1 if started.
 int startBlending(Blender *b, int isPulse)
 {
-    // TODO: from READY only, if safe; pulse = speed 3 for 2 s
+    
     if (b == NULL) {
         return 0;
     }
@@ -405,17 +417,20 @@ int startBlending(Blender *b, int isPulse)
 // Button 7 (also called by togglePower, toggleLid, tickOneSecond).
 void stopBlender(Blender *b, UsageRecord hist[], int *count)
 {
-    // TODO: save the run with addHistory, then back to READY
+    
     if (b == NULL) {
         return;
     }
 
-    if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
-        if (b->continuousSeconds > 0) {
-            addHistory(hist, count, b->mode, b->speed, b->continuousSeconds);
-        }
-        printf("Blender stopped.\n");
+     if (b->mode != MODE_SPINNING && b->mode != MODE_PULSE) {
+        printf("Nothing to stop.\n");
+        return;
     }
+
+    if (b->continuousSeconds > 0) {
+        addHistory(hist, count, b->mode, b->speed, b->continuousSeconds);
+    }
+    printf("Blender stopped after %d s.\n", b->continuousSeconds);
 
     b->continuousSeconds = 0;
     b->remainingTime = 0;
@@ -426,17 +441,20 @@ void stopBlender(Blender *b, UsageRecord hist[], int *count)
 // Button 8: moves the simulation one second forward.
 void tickOneSecond(Blender *b, UsageRecord hist[], int *count)
 {
-    // TODO: count down timer and cool-down; over 60 s nonstop -> overheat
+    
     if (b == NULL) {
         return;
     }
 
     // Overheat cooldown countdown
-    if (b->mode == MODE_SAFETY && b->cooldownLeft > 0) {
+     // (counts down in any mode, so switching off and on cannot skip it)
+    if (b->cooldownLeft > 0) {
         b->cooldownLeft--;
         if (b->cooldownLeft == 0) {
             b->safety = SAFE;
-            if (b->lidAttached) {
+            if (b->mode != MODE_SAFETY) {
+                printf("Cooldown complete.\n");
+            } else if (b->lidAttached) {
                 b->mode = MODE_READY;
                 printf("Cooldown complete. Blender is Ready.\n");
             } else {
@@ -490,7 +508,6 @@ void tickOneSecond(Blender *b, UsageRecord hist[], int *count)
 // Adds one record to the history. Returns 1 if added, 0 if the array is full.
 int addHistory(UsageRecord hist[], int *count, Mode mode, int speed, int duration)
 {
-    // TODO: add the record if the array is not full
     if (hist == NULL || count == NULL || *count < 0 || duration <= 0) {
         return 0;
     }
