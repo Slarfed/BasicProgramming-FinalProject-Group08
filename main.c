@@ -306,6 +306,64 @@ void stopBlender(Blender *b, UsageRecord hist[], int *count)
 void tickOneSecond(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: count down timer and cool-down; over 60 s nonstop -> overheat
+    if (b == NULL) {
+        return;
+    }
+
+    // Overheat cooldown countdown
+    if (b->mode == MODE_SAFETY && b->cooldownLeft > 0) {
+        b->cooldownLeft--;
+        if (b->cooldownLeft == 0) {
+            b->safety = SAFE;
+            if (b->lidAttached) {
+                b->mode = MODE_READY;
+                printf("Cooldown complete. Blender is Ready.\n");
+            } else {
+                b->safety = LID_NOT_ATTACHED;
+                printf("Cooldown complete, but lid is not attached.\n");
+            }
+        } else {
+            printf("Cooling down... %d s remaining.\n", b->cooldownLeft);
+        }
+        return;
+    }
+
+    // Active spinning or pulse countdown
+    if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+        if (!b->lidAttached) {
+            checkSafety(b);
+            stopBlender(b, hist, count);
+            b->mode = MODE_SAFETY;
+            b->safety = LID_NOT_ATTACHED;
+            return;
+        }
+
+        b->continuousSeconds++;
+        b->remainingTime--;
+
+        // Overheat trigger if spinning more than 60 seconds nonstop
+        if (b->continuousSeconds > OVERHEAT_LIMIT) {
+            checkSafety(b);
+            stopBlender(b, hist, count);
+            b->mode = MODE_SAFETY;
+            b->safety = MOTOR_OVERHEAT;
+            b->cooldownLeft = COOLDOWN_TIME;
+            return;
+        }
+
+        // Timer finish
+        if (b->remainingTime <= 0) {
+            printf("Timer finished.\n");
+            stopBlender(b, hist, count);
+            return;
+        }
+
+        printf("Running (%s, speed %d): %d s remaining.\n",
+               MODE_NAMES[b->mode], b->speed, b->remainingTime);
+        return;
+    }
+
+    printf("Nothing to tick in %s mode.\n", MODE_NAMES[b->mode]);
 }
 
 // Adds one record to the history. Returns 1 if added, 0 if the array is full.
