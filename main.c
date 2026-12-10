@@ -296,6 +296,33 @@ void showHistory(const UsageRecord hist[], int count, int powerWatt)
 int checkSafety(Blender *b)
 {
     // TODO: return 0 if the lid is off or the motor is cooling, else 1
+    if (b == NULL) {
+        return 0;
+    }
+
+    // Lid Safety Parameter
+    if (!b->lidAttached) {
+        b->safety = LID_NOT_ATTACHED;
+        printf("%s\n", SAFETY_NAMES[LID_NOT_ATTACHED]);
+        return 0;
+    }
+
+    // On Cooldown Run Prevention
+    if (b->cooldownLeft > 0) {
+        b->safety = MOTOR_OVERHEAT;
+        printf("%s (%d s cooldown left)\n",
+               SAFETY_NAMES[MOTOR_OVERHEAT], b->cooldownLeft);
+        return 0;
+    }
+
+    // Overheat Prevention
+    if (b->continuousSeconds > OVERHEAT_LIMIT) {
+        b->safety = MOTOR_OVERHEAT;
+        printf("%s\n", SAFETY_NAMES[MOTOR_OVERHEAT]);
+        return 0;
+    }
+
+    b->safety = SAFE;
     return 1;
 }
 
@@ -303,24 +330,142 @@ int checkSafety(Blender *b)
 int startBlending(Blender *b, int isPulse)
 {
     // TODO: from READY only, if safe; pulse = speed 3 for 2 s
-    return 0;
+    if (b == NULL) {
+        return 0;
+    }
+
+    if (!checkSafety(b)) {
+        return 0;
+    }
+
+    if (b->mode != MODE_READY) {
+        printf("Cannot start while in %s mode.\n", MODE_NAMES[b->mode]);
+        return 0;
+    }
+
+    if (isPulse) {
+        b->mode = MODE_PULSE;
+        b->speed = PULSE_SPEED;
+        b->remainingTime = PULSE_TIME;
+        b->continuousSeconds = 0;
+        printf("Pulse started (speed %d for %d s).\n", b->speed, b->remainingTime);
+        return 1;
+    }
+
+    if (b->remainingTime <= 0) {
+        printf("Set timer before starting.\n");
+        return 0;
+    }
+
+    b->mode = MODE_SPINNING;
+    b->continuousSeconds = 0;
+    printf("Blending started at speed %d for %d s.\n", b->speed, b->remainingTime);
+    return 1; 
+
 }
 
 // Button 7 (also called by togglePower, toggleLid, tickOneSecond).
 void stopBlender(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: save the run with addHistory, then back to READY
+    if (b == NULL) {
+        return;
+    }
+
+    if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+        if (b->continuousSeconds > 0) {
+            addHistory(hist, count, b->mode, b->speed, b->continuousSeconds);
+        }
+        printf("Blender stopped.\n");
+    }
+
+    b->continuousSeconds = 0;
+    b->remainingTime = 0;
+    b->mode = MODE_READY;
+    b->safety = SAFE;
 }
 
 // Button 8: moves the simulation one second forward.
 void tickOneSecond(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: count down timer and cool-down; over 60 s nonstop -> overheat
+    if (b == NULL) {
+        return;
+    }
+
+    // Overheat cooldown countdown
+    if (b->mode == MODE_SAFETY && b->cooldownLeft > 0) {
+        b->cooldownLeft--;
+        if (b->cooldownLeft == 0) {
+            b->safety = SAFE;
+            if (b->lidAttached) {
+                b->mode = MODE_READY;
+                printf("Cooldown complete. Blender is Ready.\n");
+            } else {
+                b->safety = LID_NOT_ATTACHED;
+                printf("Cooldown complete, but lid is not attached.\n");
+            }
+        } else {
+            printf("Cooling down... %d s remaining.\n", b->cooldownLeft);
+        }
+        return;
+    }
+
+    // Active spinning or pulse countdown
+    if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE) {
+        if (!b->lidAttached) {
+            checkSafety(b);
+            stopBlender(b, hist, count);
+            b->mode = MODE_SAFETY;
+            b->safety = LID_NOT_ATTACHED;
+            return;
+        }
+
+        b->continuousSeconds++;
+        b->remainingTime--;
+
+        // Overheat trigger if spinning more than 60 seconds nonstop
+        if (b->continuousSeconds > OVERHEAT_LIMIT) {
+            checkSafety(b);
+            stopBlender(b, hist, count);
+            b->mode = MODE_SAFETY;
+            b->safety = MOTOR_OVERHEAT;
+            b->cooldownLeft = COOLDOWN_TIME;
+            return;
+        }
+
+        // Timer finish
+        if (b->remainingTime <= 0) {
+            printf("Timer finished.\n");
+            stopBlender(b, hist, count);
+            return;
+        }
+
+        printf("Running (%s, speed %d): %d s remaining.\n",
+               MODE_NAMES[b->mode], b->speed, b->remainingTime);
+        return;
+    }
+
+    printf("Nothing to tick in %s mode.\n", MODE_NAMES[b->mode]);
 }
 
 // Adds one record to the history. Returns 1 if added, 0 if the array is full.
 int addHistory(UsageRecord hist[], int *count, Mode mode, int speed, int duration)
 {
     // TODO: add the record if the array is not full
-    return 0;
+    if (hist == NULL || count == NULL || *count < 0 || duration <= 0) {
+        return 0;
+    }
+
+    if (*count >= MAX_HISTORY) {
+        printf("History is full (max %d records).\n", MAX_HISTORY);
+        return 0;
+    }
+
+    hist[*count].mode = mode;
+    hist[*count].speed = speed;
+    hist[*count].duration = duration;
+    (*count)++;
+
+    return 1;
 }
