@@ -190,22 +190,61 @@ void toggleLid(Blender *b, UsageRecord hist[], int *count)
 // Button 3: sets the speed. Returns 1 if changed, 0 if not.
 int setSpeed(Blender *b, int speed)
 {
-    // TODO: only in READY or SPINNING, speed must be 1-3
+    if (b->mode == MODE_READY || b->mode == MODE_SPINNING) {
+        if (speed >= MIN_SPEED && speed <= MAX_SPEED) {
+            if (b->speed != speed) {
+                b->speed = speed;
+                return 1;
+            }
+        }
+    }
+
     return 0;
 }
 
 // Button 4: sets the timer. Returns 1 if set, 0 if not.
 int setTimer(Blender *b, int seconds)
 {
-    // TODO: only in READY, seconds must be 1-120
+    if (b->mode == MODE_READY) {
+        if (seconds >= MIN_TIMER && seconds <= MAX_TIMER) {
+            b->remainingTime = seconds;
+            return 1;
+        }
+    }
+
     return 0;
 }
 
 // Button 9: prints every run and the statistics.
 void showHistory(const UsageRecord hist[], int count, int powerWatt)
 {
-    // TODO: print each run, then uses, total time and kWh
+    int totalTime = 0;
+    double energy;
+
+    printf("\n=== Usage History ===\n");
+
+    if (count == 0) {
+        printf("No usage history yet.\n");
+    }
+
+    for (int i = 0; i < count; i++) {
+        printf("Run %d: %s | Speed: %d | Duration: %d seconds\n",
+               i + 1,
+               MODE_NAMES[hist[i].mode],
+               hist[i].speed,
+               hist[i].duration);
+
+        totalTime += hist[i].duration;
+    }
+
+    energy = (double)powerWatt * totalTime / 3600000.0;
+
+    printf("\n=== Statistics ===\n");
+    printf("Total uses: %d\n", count);
+    printf("Total time: %d seconds\n", totalTime);
+    printf("Energy consumption: %.6f kWh\n", energy);
 }
+
 
 // ===================== HILQIM: motor, safety, time, history =====================
 
