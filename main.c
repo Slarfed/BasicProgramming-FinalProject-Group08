@@ -202,6 +202,24 @@ void togglePower(Blender *b, UsageRecord hist[], int *count)
 void toggleLid(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: flip the lid; lid removed while running -> stop + SAFETY,
+if (b->lidAttached == 1)
+    {
+        b->lidAttached = 0;
+
+        if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE)
+        {
+            b->mode = MODE_SAFETY;
+            b->safety = LID_NOT_ATTACHED;
+            b->remainingTime = 0;
+        }
+    }
+    else
+    {
+        b->lidAttached = 1;
+        b->mode = MODE_READY;
+        b->safety = SAFE;
+    }
+
     // lid back on -> READY and SAFE
 }
 
