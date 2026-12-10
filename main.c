@@ -370,5 +370,19 @@ void tickOneSecond(Blender *b, UsageRecord hist[], int *count)
 int addHistory(UsageRecord hist[], int *count, Mode mode, int speed, int duration)
 {
     // TODO: add the record if the array is not full
-    return 0;
+    if (hist == NULL || count == NULL || *count < 0 || duration <= 0) {
+        return 0;
+    }
+
+    if (*count >= MAX_HISTORY) {
+        printf("History is full (max %d records).\n", MAX_HISTORY);
+        return 0;
+    }
+
+    hist[*count].mode = mode;
+    hist[*count].speed = speed;
+    hist[*count].duration = duration;
+    (*count)++;
+
+    return 1;
 }
