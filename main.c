@@ -170,6 +170,16 @@ int readIntInRange(const char *prompt, int min, int max)
 void initBlender(Blender *b)
 {
     // TODO: set the starting values (OFF, SAFE, speed 1, lid on, timers 0)
+    strcpy(b->name, "Blender");
+    b->powerWatt = POWER_WATT;
+    b->mode = MODE_OFF;
+    b->speed = 1;
+    b->remainingTime = 0;
+    b->lidAttached = 1;
+    b->continuousSeconds = 0;
+    b->cooldownLeft = 0;
+    b->safety = SAFE;
+
 }
 
 // Button 1: turns the blender on or off.
