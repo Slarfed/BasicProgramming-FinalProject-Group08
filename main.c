@@ -247,7 +247,38 @@ int checkSafety(Blender *b)
 int startBlending(Blender *b, int isPulse)
 {
     // TODO: from READY only, if safe; pulse = speed 3 for 2 s
-    return 0;
+    if (b == NULL) {
+        return 0;
+    }
+
+    if (!checkSafety(b)) {
+        return 0;
+    }
+
+    if (b->mode != MODE_READY) {
+        printf("Cannot start while in %s mode.\n", MODE_NAMES[b->mode]);
+        return 0;
+    }
+
+    if (isPulse) {
+        b->mode = MODE_PULSE;
+        b->speed = PULSE_SPEED;
+        b->remainingTime = PULSE_TIME;
+        b->continuousSeconds = 0;
+        printf("Pulse started (speed %d for %d s).\n", b->speed, b->remainingTime);
+        return 1;
+    }
+
+    if (b->remainingTime <= 0) {
+        printf("Set timer before starting.\n");
+        return 0;
+    }
+
+    b->mode = MODE_SPINNING;
+    b->continuousSeconds = 0;
+    printf("Blending started at speed %d for %d s.\n", b->speed, b->remainingTime);
+    return 1; 
+    
 }
 
 // Button 7 (also called by togglePower, toggleLid, tickOneSecond).
