@@ -214,18 +214,56 @@ int readIntInRange(const char *prompt, int min, int max)
 void initBlender(Blender *b)
 {
     // TODO: set the starting values (OFF, SAFE, speed 1, lid on, timers 0)
+    strcpy(b->name, "Blender");
+    b->powerWatt = POWER_WATT;
+    b->mode = MODE_OFF;
+    b->speed = 1;
+    b->remainingTime = 0;
+    b->lidAttached = 1;
+    b->continuousSeconds = 0;
+    b->cooldownLeft = 0;
+    b->safety = SAFE;
+
 }
 
 // Button 1: turns the blender on or off.
 void togglePower(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: OFF -> READY, any other mode -> stop the run, then OFF
+ if (b->mode == MODE_OFF)
+    {
+        b->mode = MODE_READY;
+    }
+    else
+    {
+        b->mode = MODE_OFF;
+        b->remainingTime = 0;
+        b->continuousSeconds = 0;
+    }
 }
 
 // Button 2: attaches or removes the lid.
 void toggleLid(Blender *b, UsageRecord hist[], int *count)
 {
     // TODO: flip the lid; lid removed while running -> stop + SAFETY,
+if (b->lidAttached == 1)
+    {
+        b->lidAttached = 0;
+
+        if (b->mode == MODE_SPINNING || b->mode == MODE_PULSE)
+        {
+            b->mode = MODE_SAFETY;
+            b->safety = LID_NOT_ATTACHED;
+            b->remainingTime = 0;
+        }
+    }
+    else
+    {
+        b->lidAttached = 1;
+        b->mode = MODE_READY;
+        b->safety = SAFE;
+    }
+
     // lid back on -> READY and SAFE
 }
 
